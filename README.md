@@ -83,7 +83,7 @@ The colours are CSS custom properties, set on the host element:
 npm install
 npm run demo         # http://localhost:4174/demo/
 npx playwright install chromium
-npm test
+npm test             # BROWSER=firefox or webkit: another browser
 ```
 
 The tests compare the placement with the places read in Qt applications for programs drawn at random (`tests/fixtures/qt.json`), and move the controls in Chromium with the mouse and the keyboard. `npm run demo:programs` compiles the programs of `demo/programs` again.

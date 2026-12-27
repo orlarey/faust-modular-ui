@@ -76,7 +76,10 @@ export class ModularUI {
         if (fOptions.listenWindowMessage) window.addEventListener("message", (e) => this.receive(e), { signal });
         // the texts are measured: again when their font is loaded, or when the panel, hidden until then, is shown
         document.fonts?.addEventListener("loadingdone", () => this.resize(), { signal });
-        this.fResized = new ResizeObserver(() => { if (!this.fPlacement) this.resize(); });
+        this.fResized = new ResizeObserver(() => {
+            // at the next image: the size of what is observed must not change here
+            if (!this.fPlacement) requestAnimationFrame(() => { if (!this.fPlacement) this.resize(); });
+        });
         this.fResized.observe(this.fPanel);
         this.ui = fOptions.ui ?? [];
     }

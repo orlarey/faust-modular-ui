@@ -2,7 +2,7 @@
 import http from "node:http";
 import path from "node:path";
 import { readFileSync } from "node:fs";
-import { Browser, chromium, Locator, Page } from "playwright";
+import { Browser, chromium, firefox, Locator, Page, webkit } from "playwright";
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from "vitest";
 
 const root = path.resolve(import.meta.dirname, "../..");
@@ -22,7 +22,7 @@ beforeAll(async () => {
             r.end(body);
         } catch { r.writeHead(404); r.end(); }
     }).listen(0);
-    browser = await chromium.launch();
+    browser = await ({ chromium, firefox, webkit }[process.env.BROWSER ?? "chromium"] ?? chromium).launch();
 });
 afterAll(async () => { await browser?.close(); server?.close(); });
 
@@ -177,6 +177,24 @@ describe("the controls", () => {
         await page.mouse.up();
         await fromDSP("/p/h", 0.9);
         expect(await control("h").locator(".value").textContent()).toBe("0.90");
+    });
+});
+
+describe("the shortcuts of the page", () => {
+    it("do not see the keys of a text that is typed, and see that the one of a button is taken", async () => {
+        await show([group("vgroup", "P", slider("h"), slider("n", { type: "nentry" }), { type: "button", label: "gate", address: "/p/gate" })]);
+        await page.evaluate(() => { (globalThis as any).keys = []; window.addEventListener("keydown", (e) => { if (!e.defaultPrevented) (globalThis as any).keys.push(e.key); }); });
+        const keys = () => page.evaluate(() => (globalThis as any).keys.splice(0));
+        await control("n").locator("input").focus();
+        await page.keyboard.type("1 ");
+        await control("h").locator(".value").dblclick();
+        await page.keyboard.type("2 ");
+        await control("gate").locator("button").focus();
+        await page.keyboard.press(" ");
+        expect(await keys()).toEqual([]);
+        await control("h").locator("input").focus();
+        await page.keyboard.press("a");
+        expect(await keys()).toEqual(["a"]);
     });
 });
 

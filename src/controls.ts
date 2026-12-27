@@ -152,12 +152,19 @@ class Button extends Input {
         button.addEventListener("pointerdown", (e) => {
             if (e.pointerType == "mouse" && e.button != 0) return;
             button.setPointerCapture(e.pointerId);
+            button.focus({ preventScroll: true });
             this.set(1);
         });
+        button.addEventListener("mousedown", (e) => e.preventDefault());        // Safari would take the focus away
         const up = () => this.set(0);
         for (const type of ["pointerup", "pointercancel", "lostpointercapture", "blur"]) button.addEventListener(type, up);
         const key = (e: KeyboardEvent) => e.key == " " || e.key == "Enter";
-        button.addEventListener("keydown", (e) => { if (key(e) && !e.repeat) this.set(1); });
+        // the event is taken: a host that has a shortcut on the same key leaves it alone
+        button.addEventListener("keydown", (e) => {
+            if (!key(e)) return;
+            e.preventDefault();
+            if (!e.repeat) this.set(1);
+        });
         button.addEventListener("keyup", (e) => { if (key(e)) this.set(0); });
         button.addEventListener("contextmenu", (e) => e.preventDefault());      // a long press on a touch screen
     }
@@ -272,7 +279,7 @@ abstract class Slider extends Ranged {
                 if (commit) this.typed(text); else this.draw();
             };
             field.addEventListener("keydown", (e) => {
-                e.stopPropagation();
+                e.stopPropagation();            // as in Entry
                 if (e.key == "Enter") finish(true);
                 else if (e.key == "Escape") finish(false);
             });
@@ -373,7 +380,10 @@ class Entry extends Ranged {
         input.step = String(this.range.step);
         input.setAttribute("aria-label", item.label);
         input.addEventListener("change", () => this.typed(input.value));
-        input.addEventListener("keydown", (e) => { if (e.key == "Enter") input.blur(); });
+        input.addEventListener("keydown", (e) => {
+            e.stopPropagation();                // out of the shadow root, nothing says that a text is typed
+            if (e.key == "Enter") input.blur();
+        });
         body.append(input);
         if (this.unit) body.append(make("span", "unit", this.unit));
         body.addEventListener("pointerdown", (e) => {
