@@ -1,0 +1,45 @@
+{
+  "name": "faust-modular-ui",
+  "version": "0.1.0",
+  "description": "The interface of a Faust program as the front panel of a hardware module: the Modular look and the placement rules of the Qt applications of Faust, for the web.",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/orlarey/faust-modular-ui.git"
+  },
+  "homepage": "https://github.com/orlarey/faust-modular-ui#readme",
+  "bugs": {
+    "url": "https://github.com/orlarey/faust-modular-ui/issues"
+  },
+  "keywords": ["faust", "audio", "dsp", "ui", "webaudio"],
+  "type": "module",
+  "main": "./dist/index.js",
+  "module": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js"
+    }
+  },
+  "files": ["dist"],
+  "sideEffects": false,
+  "scripts": {
+    "styles": "node scripts/build-styles.mjs",
+    "build": "npm run styles && tsc -p tsconfig.json",
+    "test": "npm run build && tsc -p tests && vitest run",
+    "demo:programs": "node scripts/build-demo.mjs",
+    "demo": "npm run build && python3 -m http.server 4174 -d .",
+    "prepack": "npm run build"
+  },
+  "publishConfig": {
+    "access": "public"
+  },
+  "devDependencies": {
+    "@grame/faustwasm": "^0.20.1",
+    "@types/node": "^22.20.5",
+    "playwright": "^1.63.0",
+    "typescript": "~6.0.3",
+    "vitest": "^5.0.5"
+  }
+}

@@ -1,0 +1,291 @@
+/*  modular.css — the Modular look of the Qt applications of Faust (Styles/Modular.qss, QTUI.h): a light front panel with
+    its screws, dark knobs, sliders with caps, buttons and keys that light up, amber displays. It lives in the shadow root
+    of the panel. Its sizes are those of controls.ts. */
+
+:host {
+	--ink: #222328;				/* the printed texts and marks */
+	--quiet: #4c4e56;			/* the values */
+	--screen: #121214;			/* the displays, their edge, their texts */
+	--screen-edge: #3a3a3e;
+	--light: #ffcd28;
+	--focus: #0076be;
+	/* the panel, and the groups printed on it, 5 % darker at each level */
+	--panel: #e9e9e7;
+	--plate-1: #dddddb;
+	--plate-2: #d2d2d0;
+	--plate-3: #c8c8c6;
+	--plate-4: #bebebc;
+	--font: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, "Noto Sans", sans-serif;
+}
+*, *::before, *::after { box-sizing: border-box; margin: 0; }
+[hidden] { display: none !important; }
+
+/* The panel */
+.panel {
+	position: relative;
+	flex: none;
+	width: max-content;
+	min-width: 60px;
+	border-radius: 1px;
+	background:
+		url(images/screw-1.svg) left 12px top 2px no-repeat,
+		url(images/screw-2.svg) right 12px top 2px no-repeat,
+		url(images/screw-3.svg) left 12px bottom 1px no-repeat,
+		url(images/screw-4.svg) right 12px bottom 1px no-repeat,
+		linear-gradient(#fff, #fff) 0 0 / 100% 1px no-repeat,
+		linear-gradient(#fff, #fff) 0 0 / 1px 100% no-repeat,
+		linear-gradient(#969696, #969696) 100% 0 / 1px 100% no-repeat,
+		linear-gradient(#969696, #969696) 0 100% / 100% 1px no-repeat,
+		var(--panel);
+	color: var(--ink);
+	font: 11px/17px var(--font);
+	text-align: center;
+	white-space: nowrap;
+	user-select: none;
+	-webkit-user-select: none;
+	-webkit-tap-highlight-color: transparent;
+}
+.title {
+	height: 44px;
+	padding: 14px 32px 6px;
+	font: 700 14px/24px var(--font);
+	letter-spacing: 0.5px;
+}
+
+/* The places: all absolute, from the corner of the settings, or of the control for its parts */
+.settings, .plate, .group-title, .tabs, .control, .name, .value, .body, .control > input { position: absolute; }
+.page { display: none; }
+.page.selected { display: contents; }
+
+/* each part at its own size, every page shown, while the parts are measured */
+.panel.measuring { width: max-content !important; height: auto !important; }
+.measuring .title { width: max-content; }
+.measuring .page { display: contents; }
+.measuring :is(.group-title, .tabs, .name, .value, .body) {
+	width: max-content !important;
+	height: auto !important;
+}
+
+/* The groups and the tabs */
+.plate { border-radius: 6px; background: var(--plate-1); }
+.plate[data-level="2"] { background: var(--plate-2); }
+.plate[data-level="3"] { background: var(--plate-3); }
+.plate[data-level="4"] { background: var(--plate-4); }
+.group-title { font: 700 12px/17px var(--font); }
+.tabs { display: flex; gap: 3px; }
+.tab {
+	min-width: 68px;
+	height: 23px;
+	padding: 0 9px;
+	border: none;
+	border-radius: 5px 5px 0 0;
+	background: rgba(0, 0, 0, 0.13);
+	color: var(--quiet);
+	font: 700 11px/23px var(--font);
+	cursor: pointer;
+}
+.tab:hover { background: rgba(0, 0, 0, 0.2); }
+.tab[aria-selected="true"] { background: #2a2a2e; color: #fff; }
+
+/* The texts */
+.name { font: 700 11px/17px var(--font); pointer-events: none; }
+.value {
+	padding: 0 3px;
+	border-radius: 3px;
+	color: var(--quiet);
+	font: 11px/17px var(--font);
+	font-variant-numeric: tabular-nums;
+}
+:is(.fader, .bar):not(.vertical) > .value { text-align: right; }
+:is(.fader, .knob) > .value:hover { box-shadow: inset 0 0 0 1px #a5a6aa; cursor: text; }
+.value:has(input) { background: var(--screen); }
+.value input {
+	width: 100%;
+	height: 17px;
+	padding: 0 2px;
+	border: none;
+	outline: none;
+	background: transparent;
+	color: var(--light);
+	font: 11px/17px var(--font);
+	text-align: center;
+}
+
+/* The knobs: the slider of the browser, not seen, is under the drawing, for the keyboard */
+.knob > .body {
+	background: url(images/knob.svg) center / 100% 100% no-repeat;
+	cursor: ns-resize;
+	touch-action: none;
+}
+.knob svg {
+	display: block;
+	width: 100%;
+	height: 100%;
+	transform: rotate(calc(-150deg + 300deg * var(--at, 0)));
+}
+.knob path { stroke: #fff; stroke-width: 2.85; fill: none; }
+.knob > input { opacity: 0; pointer-events: none; }
+
+/* The sliders: the slider of the browser, not seen, is over a drawing that follows it (--at, 0 to 1) */
+.fader > input {
+	appearance: none;
+	-webkit-appearance: none;
+	background: none;
+	opacity: 0;
+	cursor: pointer;
+	touch-action: pan-y;
+}
+.fader > input::-webkit-slider-thumb { -webkit-appearance: none; width: 26px; height: 38px; border: none; border-radius: 0; }
+.fader > input::-moz-range-thumb { width: 26px; height: 38px; border: none; border-radius: 0; }
+.fader.vertical > input { writing-mode: vertical-lr; direction: rtl; touch-action: pan-x; }
+.fader.vertical > input::-webkit-slider-thumb { width: 44px; height: 26px; }
+.fader.vertical > input::-moz-range-thumb { width: 44px; height: 26px; }
+.fader > .body { pointer-events: none; }
+.rail, .rail::after, .marks, .marks b, .cap { position: absolute; }
+.rail {
+	left: 0; right: 1px; top: calc(50% - 6px);
+	height: 12px;
+	border-radius: 5px;
+	background: rgba(0, 0, 0, 0.09);
+	box-shadow: inset 0 1px 1.5px rgba(0, 0, 0, 0.34), 0 1px 0 rgba(255, 255, 255, 0.9);
+}
+.rail::after {
+	content: "";
+	left: 14px; right: 13px; top: 4.5px;
+	height: 3px;
+	border-radius: 1.5px;
+	background: #4a4b50;
+}
+.marks { left: 17px; right: 17px; top: 0; bottom: 0; }
+.marks b {
+	left: calc(100% * var(--mark)); top: calc(50% - 14px);
+	width: 1px; height: 28px; margin-left: -0.5px;
+	background: linear-gradient(var(--ink) 3px, transparent 3px 25px, var(--ink) 25px);
+	opacity: 0.45;
+}
+.marks b.major {
+	top: calc(50% - 16px);
+	width: 1.3px; height: 32px;
+	background: linear-gradient(var(--ink) 5px, transparent 5px 27px, var(--ink) 27px);
+	opacity: 0.78;
+}
+.cap {
+	left: calc(17px + (100% - 34px) * var(--at, 0) - 15px); top: calc(50% - 12px);
+	width: 30px; height: 30px;
+	background: url(images/cap-h.svg) no-repeat;
+}
+.vertical .rail { top: 0; bottom: 1px; left: calc(50% - 6px); right: auto; width: 12px; height: auto; }
+.vertical .rail::after { top: 14px; bottom: 13px; left: 4.5px; right: auto; width: 3px; height: auto; }
+.vertical .marks { top: 17px; bottom: 17px; left: 0; right: 0; }
+.vertical .marks b {
+	top: calc(100% * (1 - var(--mark))); left: calc(50% - 14px);
+	width: 28px; height: 1px; margin: -0.5px 0 0;
+	background: linear-gradient(90deg, var(--ink) 3px, transparent 3px 25px, var(--ink) 25px);
+}
+.vertical .marks b.major {
+	left: calc(50% - 16px);
+	width: 32px; height: 1.3px;
+	background: linear-gradient(90deg, var(--ink) 5px, transparent 5px 27px, var(--ink) 27px);
+}
+.vertical .cap {
+	left: calc(50% - 13px); top: calc(17px + (100% - 34px) * (1 - var(--at, 0)) - 14px);
+	width: 26px; height: 34px;
+	background-image: url(images/cap-v.svg);
+}
+
+/* The buttons and the check boxes, their light on */
+.button > .body {
+	padding: 0;
+	border: none;
+	border-radius: 50%;
+	background: url(images/button.svg) center / 36px 36px no-repeat;
+	cursor: pointer;
+	touch-action: none;
+}
+.button.on > .body { background-image: url(images/button-on.svg); }
+.checkbox > .body {
+	border-radius: 5px;
+	background: url(images/key.svg) center / 32px 32px no-repeat;
+	cursor: pointer;
+}
+.checkbox.on > .body { background-image: url(images/key-on.svg); }
+.checkbox input { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; cursor: pointer; }
+.checkbox > .name { pointer-events: auto; cursor: pointer; }
+
+/* The displays: menus, numbers */
+.menu > .body, .entry > .body, .readout > .body {
+	border: 1px solid var(--screen-edge);
+	border-radius: 4px;
+	background: var(--screen);
+	color: var(--light);
+	font: 700 11px/17px var(--font);
+}
+.menu > .body, .measuring .menu > .body {
+	appearance: none;
+	-webkit-appearance: none;
+	height: 27px !important;
+	padding: 2px 24px 2px 8px;
+	background: url(images/arrow.svg) right 7px center no-repeat var(--screen);
+	cursor: pointer;
+}
+.entry > .body, .measuring .entry > .body {
+	display: flex;
+	align-items: center;
+	height: 25px !important;
+	padding: 0 20px 0 6px;
+	background: url(images/arrows.svg) right 4px center no-repeat var(--screen);
+	cursor: pointer;
+}
+.entry input {
+	appearance: textfield;
+	-moz-appearance: textfield;
+	width: 44px;
+	padding: 0;
+	border: none;
+	outline: none;
+	background: transparent;
+	color: inherit;
+	font: inherit;
+}
+.entry input::-webkit-inner-spin-button { appearance: none; -webkit-appearance: none; margin: 0; }
+.readout > .body, .measuring .readout > .body {
+	height: 25px !important;
+	padding: 3px 6px;
+	font-variant-numeric: tabular-nums;
+}
+.radio > .body { display: flex; gap: 5px; }
+.radio.vertical > .body { flex-direction: column; gap: 1px; }
+.radio label { display: inline-flex; align-items: center; height: 22px; padding: 0 14px 0 4px; gap: 6px; cursor: pointer; }
+.radio input {
+	appearance: none;
+	-webkit-appearance: none;
+	flex: none;
+	width: 16px;
+	height: 16px;
+	border-radius: 50%;
+	background: url(images/radio.svg) center no-repeat;
+	cursor: pointer;
+}
+.radio input:checked { background-image: url(images/radio-on.svg); }
+
+/* The meters (meter.ts), the lights */
+.meter svg { position: absolute; left: 0; top: 0; overflow: visible; }
+.scale { fill: var(--ink); stroke: var(--ink); opacity: 0.65; font: 9px var(--font); text-anchor: start; }
+.scale text { stroke: none; }
+.led i {
+	position: absolute;
+	left: 8.5px; top: 8.5px;
+	width: 11px; height: 11px;
+	border-radius: 50%;
+	background:
+		radial-gradient(ellipse 1.6px 1.1px at 3.85px 3.3px, rgba(255, 255, 255, 0.43) 96%, transparent),
+		radial-gradient(circle at 3.85px 3.6px, color-mix(in srgb, var(--lens), #fff 30%), var(--lens) 60%, color-mix(in srgb, var(--lens), #000 28%) 100%);
+	--lens: color-mix(in srgb, var(--light) calc(23% + 77% * var(--on, 0)), #000);
+	box-shadow: 0 0 0 1.2px #0c0c0d, 0 0 8px 2px color-mix(in srgb, var(--light) calc(55% * var(--on, 0)), transparent);
+}
+
+:is(.fader > input, .knob > input):focus-visible ~ .body, .fader:has(> input:focus-visible) .cap, .checkbox > .body:has(input:focus-visible),
+.menu > .body:focus-visible, .entry > .body:has(input:focus-visible), .radio input:focus-visible, .button > .body:focus-visible, .tab:focus-visible {
+	outline: 2px solid var(--focus);
+	outline-offset: 1px;
+}

@@ -1,0 +1,44 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width">
+<title>faust-modular-ui</title>
+<style>
+body { margin: 0; background: #1f2023; color: #cfd0d4; font: 13px/1.5 system-ui, sans-serif; }
+header { padding: 12px 24px; display: flex; flex-wrap: wrap; gap: 8px 24px; align-items: center; }
+#panel { display: inline-block; margin: 12px 24px; box-shadow: 0 6px 20px rgba(0, 0, 0, .5); }
+main { overflow-x: auto; }
+output { font: 12px ui-monospace, monospace; }
+</style>
+</head>
+<body>
+<header>
+	<label>Program <select id="programs"></select></label>
+	<output id="last">Move a control: its path and its value are written here.</output>
+</header>
+<main><div id="panel"></div></main>
+<script type="module">
+import { ModularUI } from "../dist/index.js";
+
+const programs = await (await fetch("./programs.json")).json();
+const panel = new ModularUI({ root: document.getElementById("panel") });
+panel.paramChangeByUI = (path, value) => { document.getElementById("last").textContent = `${path} = ${value}`; };
+
+const select = document.getElementById("programs");
+select.append(...Object.keys(programs).map((name) => new Option(name)));
+const show = () => { panel.ui = programs[select.value]; };
+select.addEventListener("change", show);
+select.value = "controls";
+show();
+
+// there is no audio here: the bargraphs are moved by a clock
+const bars = (items) => items.flatMap((i) => i.items ? bars(i.items) : /bargraph$/.test(i.type) ? [i] : []);
+setInterval(() => {
+	const t = performance.now() / 1000;
+	bars(panel.ui).forEach((b, i) => panel.paramChangeByDSP(b.address, b.min + (b.max - b.min) * (0.5 + 0.5 * Math.sin(t * (1 + i / 3)))));
+}, 40);
+globalThis.panel = panel;
+</script>
+</body>
+</html>
