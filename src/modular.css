@@ -268,6 +268,22 @@
 }
 .radio input:checked { background-image: url(images/radio-on.svg); }
 
+/* The graphs (graph-plot.ts) */
+.graph > .body { border: 1px solid var(--screen-edge); border-radius: 4px; background: var(--screen); overflow: hidden; }
+.graph canvas { display: block; width: 100%; height: 100%; }
+.axis {
+	position: absolute;
+	right: 2px; top: 1px;
+	padding: 0 3px;
+	border: none;
+	border-radius: 3px;
+	background: transparent;
+	color: rgba(255, 255, 255, 0.5);
+	font: 10px/14px var(--font);
+	cursor: pointer;
+}
+.axis:hover { background: rgba(255, 255, 255, 0.12); color: #fff; }
+
 /* The meters (meter.ts), the lights */
 .meter svg { position: absolute; left: 0; top: 0; overflow: visible; }
 .scale { fill: var(--ink); stroke: var(--ink); opacity: 0.65; font: 9px var(--font); text-anchor: start; }
@@ -285,7 +301,7 @@
 }
 
 :is(.fader > input, .knob > input):focus-visible ~ .body, .fader:has(> input:focus-visible) .cap, .checkbox > .body:has(input:focus-visible),
-.menu > .body:focus-visible, .entry > .body:has(input:focus-visible), .radio input:focus-visible, .button > .body:focus-visible, .tab:focus-visible {
+.menu > .body:focus-visible, .entry > .body:has(input:focus-visible), .radio input:focus-visible, .button > .body:focus-visible, .tab:focus-visible, .axis:focus-visible {
 	outline: 2px solid var(--focus);
 	outline-offset: 1px;
 }

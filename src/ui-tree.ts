@@ -6,7 +6,7 @@
     - the first one: its label is the name of the program, written at the top of the panel;
     - a group named as the program (case, spaces, hyphens and underscores ignored);
     - a group without label, or with the one Faust makes for it ("0x00");
-    - a group whose controls are all hidden ([hidden:1]).
+    - a group whose controls are all hidden ([hidden:1]), or cannot be shown.
 
     [tooltip:...] gives the tooltip of a control or of a group.
 */
@@ -21,6 +21,7 @@ export interface UIItem {
     min?: number;
     max?: number;
     step?: number;
+    size?: number;                  // of a graph
 }
 
 export interface LayoutGroup {
@@ -57,7 +58,7 @@ export function isHidden(item: UIItem): boolean {
 
 const GENERATED_GROUP = /^0x[0-9a-f]+$/i;
 
-function visible(node: LayoutNode): boolean {
+export function visible(node: LayoutNode): boolean {
     return node.kind == "widget" ? !node.hidden : node.children.some(visible);
 }
 
@@ -66,11 +67,12 @@ function bareName(name: string): string {
     return name.toLowerCase().replace(/[\s_-]+/g, "");
 }
 
-export function uiTree(ui: UIItem[], programName: string): LayoutNode[] {
+// shows: false for an item that the interface cannot show.
+export function uiTree(ui: UIItem[], programName: string, shows: (item: UIItem) => boolean = () => true): LayoutNode[] {
     const name = bareName(programName);
     const build = (item: UIItem, depth: number, level: number): LayoutNode => {
         if (!item.items) {
-            return { kind: "widget", item, hidden: isHidden(item), tooltip: metaValue(item, "tooltip") ?? null };
+            return { kind: "widget", item, hidden: isHidden(item) || !shows(item), tooltip: metaValue(item, "tooltip") ?? null };
         }
         const label = item.label.trim();
         const named = depth > 0 && label != "" && !GENERATED_GROUP.test(label) && bareName(label) != name;
@@ -88,4 +90,18 @@ export function uiTree(ui: UIItem[], programName: string): LayoutNode[] {
 // The widgets of a layout, in order.
 export function treeWidgets(nodes: LayoutNode[]): LayoutWidget[] {
     return nodes.flatMap((n) => n.kind == "widget" ? [n] : treeWidgets(n.children));
+}
+
+// The setting named by [span:...] or [level:...] of a graph: that with this label, the nearest one in the groups.
+export function nearestSetting<T extends UIItem>(settings: T[], label: string, near: string): T | undefined {
+    const groups = near.split("/");
+    const common = ({ address = "" }: T) => {
+        const other = address.split("/");
+        let i = 0;
+        while (i < other.length - 1 && i < groups.length - 1 && other[i] == groups[i]) i++;
+        return i;
+    };
+    let found: T | undefined;
+    for (const s of settings) if (s.label.trim() == label.trim() && (!found || common(s) > common(found))) found = s;
+    return found;
 }

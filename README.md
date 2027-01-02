@@ -33,6 +33,7 @@ The files of `dist` are plain ES modules: a page without a bundler can import `d
 | `title` | the first group | the name at the top of the panel, or `false` for none |
 | `constants` | those of Qt | the space around the controls (`CONSTANTS`, in `src/placement.ts`) |
 | `margin` | 18 | the space on both sides of the settings, in pixels |
+| `graphs` | none | what gives the values of the graphs, a `GraphSource` (see below) |
 | `listenWindowMessage` | `false` | receive `{ type: "ui", ui }` and `{ type: "param", path, value }` from another window, and answer it |
 
 ### Methods
@@ -62,6 +63,34 @@ All the controls of Faust, with these metadata: `[style:knob]`, `[style:menu{...
 - While the user holds a knob or a slider, the values of the program do not move it.
 
 Sound files (`soundfile`) have no control.
+
+## The graphs
+
+`graph("label", N, min, max)` shows N consecutive values of a signal: as a wave by default, or as a spectrum with `[style:spectrum]`. The values do not go through `paramChangeByDSP`: the panel asks for them, while the graph is seen, to the object given by the option `graphs`.
+
+```ts
+interface GraphSource {
+    setGraphHandler(path: string, handler: GraphHandler | null, reading?: "image" | "stream"): boolean;
+    readonly sampleRate: number;
+}
+type GraphHandler = (values: Float32Array, lost: boolean) => void | Promise<unknown>;
+```
+
+A node of [`@orlarey/faustwasm`](https://www.npmjs.com/package/@orlarey/faustwasm) has `setGraphHandler`:
+
+```js
+const graphs = {
+    sampleRate: node.context.sampleRate,
+    setGraphHandler: (path, handler, reading) => node.setGraphHandler(path, handler, reading),
+};
+const panel = new ModularUI({ root, ui: node.getUI(), graphs });
+```
+
+An `image` is a capture of N values, or its beginning while it fills; the next one waits for the promise of the handler. A `stream` is the signal in pieces that follow each other, except when `lost` is true. Without this object, the graphs are left out, and the groups that hold nothing else.
+
+`[span:Time]` and `[level:Threshold]` name two settings of the program: the duration shown, in ms, and a level drawn as a dotted line. A click on `log` or `lin` changes the axis of the frequencies.
+
+An interface of another kind can use the same drawing: `waveElements` and `spectrumElements` are pure functions that give lines, curves and texts, `SpectrumAnalysis` computes the levels, and `GraphPlot` does everything on a canvas.
 
 ## The theme
 

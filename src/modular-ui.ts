@@ -11,10 +11,11 @@
     it. It has the size of its content: a host that has less room, or more, scales it.
 */
 
-import { Control, make, makeControl, putAt } from "./controls.js";
+import { Control, GraphHost, make, makeControl, putAt } from "./controls.js";
+import { GraphSource } from "./graph-plot.js";
 import { CONSTANTS, placement, Placement, PlacementConstants, PlacementElement } from "./placement.js";
 import { STYLES } from "./styles.js";
-import { LayoutNode, UIItem, uiTree } from "./ui-tree.js";
+import { LayoutNode, nearestSetting, UIItem, uiTree, visible } from "./ui-tree.js";
 
 export interface ModularUIOptions {
     root: HTMLElement;
@@ -24,6 +25,8 @@ export interface ModularUIOptions {
     // the space around the controls (placement.ts), and on both sides of the settings
     constants?: Partial<PlacementConstants>;
     margin?: number;
+    // what gives the values of the graphs, a node of faustwasm: without it, they are not shown
+    graphs?: GraphSource | null;
     // the messages of @shren/faust-ui: { type: "ui", ui } and { type: "param", path, value }, from another window
     listenWindowMessage?: boolean;
     // accepted for @shren/faust-ui: the size of the panel does not depend on that of the window
@@ -54,6 +57,8 @@ export class ModularUI {
     private fItems: Item[] = [];
     private fControls = new Map<string, Control[]>();
     private fTabs = new Map<string, number>();              // the page shown, by the path of the tabs: kept with a new interface
+    private fValues = new Map<string, { item: UIItem; value: number }>();      // of the settings, by their path
+    private readonly fGraphs: GraphHost | null;
     private fPlacement: Placement | null = null;
     private fSize = { width: 0, height: 0 };
     private fHost: Window | null = null;
@@ -67,6 +72,14 @@ export class ModularUI {
         this.root = fOptions.root;
         this.fConstants = { ...CONSTANTS, ...fOptions.constants };
         this.fMargin = fOptions.margin ?? MARGIN;
+        this.fGraphs = fOptions.graphs ? {
+            source: fOptions.graphs,
+            setting: (label, near) => {
+                const item = nearestSetting([...this.fValues.values()].map((s) => s.item), label, near);
+                return item && this.fValues.get(item.address!)!.value;
+            },
+            linear: new Set(),
+        } : null;
         this.fShadow = this.root.shadowRoot ?? this.root.attachShadow({ mode: "open" });
         const style = make("style");
         style.textContent = STYLES;
@@ -89,18 +102,33 @@ export class ModularUI {
     set ui(ui: UIItem[]) {
         this.clear();
         this.fUI = ui;
+        this.keep(ui);
         const only = ui.length == 1 && ui[0].items ? ui[0].label.trim() : "";
         const name = /^0x[0-9a-f]+$/i.test(only) ? "" : only;
         const { title } = this.fOptions;
         this.fTitle.textContent = title === false ? "" : title ?? name;
         this.fTitle.hidden = this.fTitle.textContent == "";
-        this.fItems = this.build(uiTree(ui, typeof title == "string" ? title : name), this.fSettings, "");
+        this.fItems = this.build(uiTree(ui, typeof title == "string" ? title : name, (item) => item.type != "graph" || this.fGraphs !== null), this.fSettings, "");
         this.resize();
     }
 
     // The program changed a value, or reports the one of a bargraph.
     paramChangeByDSP(path: string, value: number): void {
+        this.setting(path, value);
         this.fControls.get(path)?.forEach((control) => control.show(value));
+    }
+
+    // The values of the settings, hidden ones included: the graphs follow some of them.
+    private keep(items: UIItem[]): void {
+        for (const item of items) {
+            if (item.items) this.keep(item.items);
+            else if (item.address && item.init !== undefined) this.fValues.set(item.address, { item, value: Number(item.init) });
+        }
+    }
+
+    private setting(path: string, value: number): void {
+        const setting = this.fValues.get(path);
+        if (setting) setting.value = value;
     }
 
     // Places everything again: called by the class itself, whenever it is needed.
@@ -156,6 +184,7 @@ export class ModularUI {
     private clear(): void {
         this.fControls.forEach((controls) => controls.forEach((c) => c.dispose()));
         this.fControls.clear();
+        this.fValues.clear();
         this.fSettings.replaceChildren();
         this.fPlacement = null;
     }
@@ -180,8 +209,9 @@ export class ModularUI {
                 const control = makeControl(node.item, (value) => {
                     // the same parameter can be shown twice
                     this.fControls.get(address)?.forEach((c) => { if (c != control) c.show(value); });
+                    this.setting(address, value);
                     this.paramChangeByUI(address, value);
-                });
+                }, this.fGraphs);
                 if (!control) return [];
                 this.fControls.set(address, [...this.fControls.get(address) ?? [], control]);
                 parent.append(control.element);
@@ -205,7 +235,7 @@ export class ModularUI {
         const plate = make("div", "plate"), bar = make("div", "tabs");
         bar.setAttribute("role", "tablist");
         parent.append(plate, bar);
-        const shown = children.filter((c) => c.kind == "group" || !c.hidden);
+        const shown = children.filter(visible);
         const tabs: HTMLElement[] = [], pages: HTMLElement[] = [];
         const select = (i: number) => {
             tabs.forEach((t, j) => t.setAttribute("aria-selected", String(j == i)));

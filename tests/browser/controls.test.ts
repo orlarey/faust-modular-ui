@@ -272,3 +272,111 @@ describe("the panel", () => {
         await fromDSP("/p/a", 0.1);
     });
 });
+
+// A source of values, in the page: a sine of 1000 Hz and amplitude 0.5, given when step() is called; what is read is in `reading`.
+async function showGraphs(ui: any[], blocks = 512): Promise<void> {
+    await page.evaluate(([ui, blocks]) => {
+        const g = globalThis as any, handlers = new Map<string, any>();
+        g.reading = {};
+        let t = 0;
+        const source = {
+            sampleRate: 48000,
+            setGraphHandler(path: string, handler: any, reading: string) {
+                if (handler) { handlers.set(path, handler); g.reading[path] = reading; } else { handlers.delete(path); delete g.reading[path]; }
+                return true;
+            },
+        };
+        g.step = (pieces = 1, lost = false) => {
+            for (let p = 0; p < pieces; p++) {
+                const values = Float32Array.from({ length: blocks }, (_, i) => 0.5 * Math.sin(2 * Math.PI * 1000 * (t + i) / 48000));
+                t += blocks;
+                for (const h of [...handlers.values()]) h(values, lost);
+            }
+        };
+        g.panel = new g.ModularUI({ root: document.getElementById("panel")!, ui, graphs: source });
+        g.panel.paramChangeByUI = () => {};
+    }, [ui, blocks] as const);
+}
+const graph = (label: string, ...meta: Record<string, string>[]) => ({ type: "graph", label, address: "/p/" + label, min: -1, max: 1, size: 512, meta });
+const reading = () => page.evaluate(() => ({ ...(globalThis as any).reading }));
+const step = (pieces = 1, lost = false) => page.evaluate(([n, l]) => (globalThis as any).step(n, l), [pieces, lost] as const);
+// the pixels of the colour of the curve: their number, the first and the last row and column
+const curve = (label: string) => control(label).locator("canvas").evaluate((c: HTMLCanvasElement) => {
+    const { data, width, height } = c.getContext("2d")!.getImageData(0, 0, c.width, c.height);
+    const box = { count: 0, left: 1, right: 0, top: 1, bottom: 0 };
+    for (let y = 0; y < height; y++) for (let x = 0; x < width; x++) {
+        const i = 4 * (y * width + x);
+        if (data[i + 3] < 128 || data[i] < 200 || data[i + 2] > 120) continue;
+        box.count++;
+        box.left = Math.min(box.left, x / width); box.right = Math.max(box.right, x / width);
+        box.top = Math.min(box.top, y / height); box.bottom = Math.max(box.bottom, y / height);
+    }
+    return box;
+});
+
+describe("the graphs", () => {
+    it("draws a wave on the axis of its values, over the duration of the setting it follows", async () => {
+        await showGraphs([group("vgroup", "P", graph("Wave", { span: "Time" }), slider("Time", { init: 10, min: 1, max: 20 }))]);
+        await expect.poll(reading).toEqual({ "/p/Wave": "image" });
+        await step();
+        await expect.poll(async () => (await curve("Wave")).right).toBeGreaterThan(0.98);
+        const box = await curve("Wave");
+        expect(box.top).toBeCloseTo(0.275, 1);              // 0.5 on an axis from -1 to 1
+        expect(box.bottom).toBeCloseTo(0.725, 1);
+        await fromDSP("/p/Time", 20);                       // 960 values, for a graph of 512: all of them
+        await step();
+        await expect.poll(async () => (await curve("Wave")).count).not.toBe(box.count);
+    });
+
+    it("draws a spectrum, with its strongest peak; a word changes the axis, and stays with a new interface", async () => {
+        const ui = [group("vgroup", "P", graph("Spectrum", { style: "spectrum" }))];
+        await showGraphs(ui);
+        await expect.poll(reading).toEqual({ "/p/Spectrum": "stream" });
+        const peak = () => control("Spectrum").locator("canvas").getAttribute("data-peak");
+        for (let i = 0; i < 12; i++) { await step(16); await page.waitForTimeout(40); }
+        expect(await peak()).toBe("1000.0 Hz · B5 +21¢ · -6.0 dB");
+        const word = control("Spectrum").locator("button");
+        expect(await word.textContent()).toBe("log");
+        await word.click();
+        expect(await word.textContent()).toBe("lin");
+        await page.evaluate((ui) => { (globalThis as any).panel.ui = ui; }, ui);
+        expect(await control("Spectrum").locator("button").textContent()).toBe("lin");
+    });
+
+    it("says why there is no spectrum when the blocks are larger than the graph", async () => {
+        await showGraphs([group("vgroup", "P", graph("Spectrum", { style: "spectrum" }))]);
+        await expect.poll(reading).toEqual({ "/p/Spectrum": "stream" });
+        for (let i = 0; i < 20; i++) await step(1, true);
+        await page.waitForTimeout(60);
+        expect(await control("Spectrum").locator("canvas").getAttribute("data-peak")).toBe("");
+        expect((await curve("Spectrum")).count).toBe(0);
+    });
+
+    it("reads only what is seen: a page of tabs, the window, a panel that is removed", async () => {
+        await showGraphs([group("tgroup", "View", group("vgroup", "Wave", graph("a")), group("vgroup", "Spectrum", graph("b", { style: "spectrum" })))]);
+        await expect.poll(reading).toEqual({ "/p/a": "image" });
+        await page.locator("#panel .tab").nth(1).click();
+        await expect.poll(reading).toEqual({ "/p/b": "stream" });
+        await page.evaluate(() => { document.getElementById("panel")!.style.marginTop = "3000px"; });
+        await expect.poll(reading).toEqual({});
+        await page.evaluate(() => { document.getElementById("panel")!.style.marginTop = "0"; });
+        await expect.poll(reading).toEqual({ "/p/b": "stream" });
+        await page.evaluate(() => (globalThis as any).panel.destroy());
+        expect(await reading()).toEqual({});
+    });
+
+    it("leaves the graphs out without a source of values, and the groups and the pages that hold nothing else", async () => {
+        await show([group("vgroup", "P", group("vgroup", "Scope", graph("a")), group("tgroup", "View", group("vgroup", "One", graph("b")), group("vgroup", "Two", slider("h"))))]);
+        expect(await page.locator("#panel .control").count()).toBe(1);
+        expect(await page.locator("#panel .group-title").allTextContents()).toEqual([]);
+        expect(await page.locator("#panel .tab").allTextContents()).toEqual(["Two"]);
+    });
+
+    it("takes the width of its column, and is as sharp as the screen when the panel is scaled", async () => {
+        await showGraphs([group("vgroup", "P", graph("Wave"), group("hgroup", "Row", slider("a"), slider("b"), slider("c")))]);
+        const body = control("Wave").locator(".body");
+        expect((await body.boundingBox())!.width).toBeGreaterThan(500);
+        await page.evaluate(() => { document.getElementById("panel")!.style.zoom = "2"; });
+        await expect.poll(() => control("Wave").locator("canvas").evaluate((c: HTMLCanvasElement) => c.width - 2 * c.clientWidth)).toBe(0);
+    });
+});

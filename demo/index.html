@@ -22,7 +22,28 @@ output { font: 12px ui-monospace, monospace; }
 import { ModularUI } from "../dist/index.js";
 
 const programs = await (await fetch("./programs.json")).json();
-const panel = new ModularUI({ root: document.getElementById("panel") });
+
+// there is no audio here: a signal made for the graphs, three sines that move
+const handlers = new Map(), N = 512;
+let time = 0;
+const signal = (t) => 0.45 * Math.sin(2 * Math.PI * 440 * t) + 0.2 * Math.sin(2 * Math.PI * 1320 * t + 3 * Math.sin(t)) + 0.1 * Math.sin(2 * Math.PI * 5000 * t);
+const graphs = {
+	sampleRate: 48000,
+	setGraphHandler(path, handler, reading) {
+		if (handler) handlers.set(path, { handler, reading });
+		else handlers.delete(path);
+		return true;
+	},
+};
+setInterval(() => {
+	for (const { handler, reading } of handlers.values()) {
+		const n = reading == "image" ? 1024 : N * 4, start = reading == "image" ? Math.ceil(time * 440) / 440 : time;
+		handler(Float32Array.from({ length: n }, (_, i) => signal(start + i / 48000)), false);
+	}
+	time += 4 * N / 48000;
+}, 40);
+
+const panel = new ModularUI({ root: document.getElementById("panel"), graphs });
 panel.paramChangeByUI = (path, value) => { document.getElementById("last").textContent = `${path} = ${value}`; };
 
 const select = document.getElementById("programs");
@@ -32,7 +53,7 @@ select.addEventListener("change", show);
 select.value = "controls";
 show();
 
-// there is no audio here: the bargraphs are moved by a clock
+// the bargraphs are moved by a clock
 const bars = (items) => items.flatMap((i) => i.items ? bars(i.items) : /bargraph$/.test(i.type) ? [i] : []);
 setInterval(() => {
 	const t = performance.now() / 1000;
