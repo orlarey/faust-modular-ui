@@ -93,7 +93,7 @@ export function treeWidgets(nodes: LayoutNode[]): LayoutWidget[] {
 }
 
 // The setting named by [span:...] or [level:...] of a graph: that with this label, the nearest one in the groups.
-export function nearestSetting<T extends UIItem>(settings: T[], label: string, near: string): T | undefined {
+export function nearestSetting<T extends Pick<UIItem, "label" | "address">>(settings: T[], label: string, near: string): T | undefined {
     const groups = near.split("/");
     const common = ({ address = "" }: T) => {
         const other = address.split("/");

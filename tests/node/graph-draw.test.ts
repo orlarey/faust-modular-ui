@@ -65,6 +65,28 @@ describe("the spectrum", () => {
         return s.levels();
     };
 
+    it("is, by its definition, that of the last values, whatever the pieces they came in", () => {
+        const size = 256, noise = Array.from({ length: 1000 }, (_, i) => Math.sin(i * i * 0.37) * 0.3);
+        // a window, a Fourier transform, the magnitudes, a smoothing
+        const direct = (values: number[], previous: number[]) => previous.map((before, k) => {
+            let re = 0, im = 0;
+            values.forEach((v, n) => {
+                const a = (2 * Math.PI * n) / size, w = v * (0.42 - 0.5 * Math.cos(a) + 0.08 * Math.cos(2 * a));
+                re += w * Math.cos(k * a);
+                im -= w * Math.sin(k * a);
+            });
+            return 0.5 * before + (0.5 * Math.hypot(re, im)) / (0.21 * size);
+        });
+        const s = new SpectrumAnalysis(size);
+        let at = 0, expected: number[] = new Array(size / 2).fill(0);
+        for (const pieces of [[100, 3, 200, 97], [300]]) {
+            for (const piece of pieces) s.push(noise.slice(at, at += piece));
+            expected = direct(noise.slice(at - size, at), expected);
+            const got = s.levels();
+            expected.forEach((v, k) => expect(got[k]).toBeCloseTo(20 * Math.log10(v), 3));
+        }
+    });
+
     it("finds a sine of amplitude 1 at 0 dB, at its frequency", () => {
         for (const [f, rate] of [[1000, 48000], [440, 44100], [5003, 96000]]) {
             const peak = strongestPeak(analyse(rate, [f, 1]), rate)!;
