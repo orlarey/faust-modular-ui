@@ -88,6 +88,8 @@ const panel = new ModularUI({ root, ui: node.getUI(), graphs });
 
 An `image` is a capture of N values, or its beginning while it fills; the next one waits for the promise of the handler. A `stream` is the signal in pieces that follow each other, except when `lost` is true. Without this object, the graphs are left out, and the groups that hold nothing else.
 
+In a polyphonic program, each voice has its own `graph`. The node gives the sum of the voices for a `stream`, and the last voice triggered for an `image`, since each voice starts its captures on its own signal. To show the wave of the mix, put the `graph` in the common `effect`: its captures start on the mix.
+
 `[span:Time]` and `[level:Threshold]` name two settings of the program: the duration shown, in ms, and a level drawn as a dotted line. A click on `log` or `lin` changes the axis of the frequencies.
 
 An interface of another kind can use the same drawing: `waveElements` and `spectrumElements` are pure functions that give lines, curves and texts, `SpectrumAnalysis` computes the levels, and `GraphPlot` does everything on a canvas.

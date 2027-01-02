@@ -1,6 +1,6 @@
 {
   "name": "faust-modular-ui",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "The interface of a Faust program as the front panel of a hardware module: the Modular look and the placement rules of the Qt applications of Faust, for the web.",
   "license": "MIT",
   "repository": {
@@ -11,7 +11,13 @@
   "bugs": {
     "url": "https://github.com/orlarey/faust-modular-ui/issues"
   },
-  "keywords": ["faust", "audio", "dsp", "ui", "webaudio"],
+  "keywords": [
+    "faust",
+    "audio",
+    "dsp",
+    "ui",
+    "webaudio"
+  ],
   "type": "module",
   "main": "./dist/index.js",
   "module": "./dist/index.js",
@@ -22,7 +28,9 @@
       "import": "./dist/index.js"
     }
   },
-  "files": ["dist"],
+  "files": [
+    "dist"
+  ],
   "sideEffects": false,
   "scripts": {
     "styles": "node scripts/build-styles.mjs",
